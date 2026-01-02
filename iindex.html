@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VANTABLACK® | Official Store</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        :root{--vanta:#000;--grey:#f4f4f4}
+        body{font-family: 'Inter', sans-serif; background:var(--grey); color:var(--vanta); min-height:100vh; display:flex; flex-direction:column}
+        
+        /* Navbar */
+        .navbar{border-bottom:2px solid #000; background:#fff; padding: 15px 0}
+        .brand{font-weight:900; font-size:1.8rem; cursor:pointer; letter-spacing:-2px; text-transform: uppercase}
+        
+        /* Pages */
+        .page{display:none; padding:60px 0; flex:1}
+        .active-page{display:block; animation: fadeIn 0.5s}
+        @keyframes fadeIn {from{opacity:0} to{opacity:1}}
+
+        /* Product Cards */
+        .v-card{border:2px solid #000; background:#fff; height:100%; transition: 0.3s; position:relative}
+        .v-card:hover{transform: translateY(-8px); box-shadow: 10px 10px 0px #000}
+        .v-img-box{height:380px; overflow:hidden; border-bottom:2px solid #000; background:#eee}
+        .v-img-box img{width:100%; height:100%; object-fit:cover; transition: 0.5s}
+        .v-card:hover img{scale: 1.05}
+        
+        /* Buttons & Controls */
+        .btn-vanta{background:#000; color:#fff; border:2px solid #000; border-radius:0; width:100%; font-weight:900; text-transform:uppercase; padding:10px}
+        .btn-vanta:hover{background:#fff; color:#000}
+        .color-dot{width:24px; height:24px; border:1px solid #ccc; display:inline-block; cursor:pointer; border-radius:50%}
+        .color-dot.selected{outline:3px solid #000; border:2px solid #fff}
+        
+        /* Footer */
+        footer{background:#000; color:#fff; padding:60px 0 20px 0; margin-top:auto}
+        .footer-links{list-style:none; padding:0}
+        .footer-links li{margin-bottom:10px; color:#888; cursor:pointer}
+        .footer-links li:hover{color:#fff}
+
+        /* Admin Styles */
+        .admin-card{background:#fff; border:2px solid #000; padding:15px; margin-bottom:15px}
+    </style>
+</head>
+<body>
+
+<nav class="navbar sticky-top">
+    <div class="container d-flex justify-content-between align-items-center">
+        <div class="brand" onclick="showPage('home')">VANTA<span class="text-muted">BLACK.</span></div>
+        <div class="d-flex gap-4 align-items-center">
+            <span onclick="showPage('home')" style="cursor:pointer" class="fw-bold d-none d-md-block">SHOP</span>
+            <button class="btn btn-dark btn-sm rounded-0" onclick="authAdmin()">ADMIN</button>
+            <div onclick="showPage('cart')" style="cursor:pointer" class="position-relative">
+                <i class="bi bi-bag-plus-fill fs-3"></i>
+                <span id="cart-count" class="badge bg-danger position-absolute top-0 start-100 translate-middle">0</span>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div id="home" class="page active-page container">
+    <div class="d-flex justify-content-between align-items-end mb-5">
+        <h1 class="fw-black m-0">COLLECTION<br>2026</h1>
+        <p class="text-muted w-25 d-none d-md-block">Pure aesthetic, engineered for the void. Limited availability.</p>
+    </div>
+    <div class="row g-4" id="product-grid"></div>
+</div>
+
+<div id="admin" class="page container">
+    <div class="d-flex justify-content-between mb-4 align-items-center">
+        <h2>Inventory Manager</h2>
+        <button class="btn btn-outline-dark fw-bold rounded-0" onclick="showPage('home')">← BACK TO SHOP</button>
+    </div>
+    <div class="row">
+        <div class="col-md-4">
+            <div class="admin-card">
+                <h5 id="form-title">Add New Product</h5>
+                <input id="p-id" type="hidden">
+                <input id="p-name" class="form-control mb-2 rounded-0 border-dark" placeholder="Name">
+                <input id="p-price" type="number" class="form-control mb-2 rounded-0 border-dark" placeholder="Price ($)">
+                <input id="p-img" class="form-control mb-2 rounded-0 border-dark" placeholder="Image URL">
+                <div class="d-flex gap-2 mb-2">
+                    <input type="color" id="p-color-picker" class="form-control form-control-color border-dark">
+                    <button class="btn btn-dark btn-sm rounded-0" onclick="addColorToTemp()">Add Color</button>
+                </div>
+                <div id="temp-color-list" class="mb-3 d-flex gap-1"></div>
+                <button id="save-btn" class="btn btn-vanta" onclick="saveProduct()">SAVE PRODUCT</button>
+                <button id="cancel-edit" class="btn btn-link text-dark btn-sm w-100 mt-2" style="display:none;" onclick="resetForm()">Cancel Edit</button>
+            </div>
+        </div>
+        <div class="col-md-8" id="admin-inventory"></div>
+    </div>
+</div>
+
+<div id="cart" class="page container">
+    <div class="d-flex justify-content-between mb-4">
+        <h3>Shopping Bag</h3>
+        <button class="btn btn-outline-dark btn-sm rounded-0" onclick="showPage('home')">Continue Shopping</button>
+    </div>
+    <div class="row">
+        <div class="col-md-7" id="cart-items-list"></div>
+        <div class="col-md-5">
+            <div class="admin-card" id="checkout-form-container" style="display:none;">
+                <h4 class="fw-bold mb-4">Checkout</h4>
+                <div class="mb-3">
+                    <label class="small fw-bold">FULL NAME</label>
+                    <input id="c-name" class="form-control rounded-0 border-dark">
+                </div>
+                <div class="mb-3">
+                    <label class="small fw-bold">PHONE NUMBER</label>
+                    <input id="c-phone" class="form-control rounded-0 border-dark">
+                </div>
+                <div class="mb-3">
+                    <label class="small fw-bold">DELIVERY ADDRESS</label>
+                    <textarea id="c-address" class="form-control rounded-0 border-dark" rows="3"></textarea>
+                </div>
+                <div id="cart-summary" class="border-top pt-3 mb-3"></div>
+                <button class="btn btn-vanta py-3" onclick="submitFinalOrder()">COMPLETE PURCHASE</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <div class="container">
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <h4 class="fw-bold">VANTA<span class="text-muted">BLACK.</span></h4>
+                <p class="text-muted mt-3">The darkest fashion house in the world. Crafting void-inspired luxury essentials for the modern era.</p>
+            </div>
+            <div class="col-md-2 col-6 mb-4">
+                <h6 class="fw-bold">SUPPORT</h6>
+                <ul class="footer-links">
+                    <li>Shipping Info</li>
+                    <li>Returns</li>
+                    <li>Order Tracking</li>
+                </ul>
+            </div>
+            <div class="col-md-2 col-6 mb-4">
+                <h6 class="fw-bold">LEGAL</h6>
+                <ul class="footer-links">
+                    <li>Privacy Policy</li>
+                    <li>Terms of Service</li>
+                </ul>
+            </div>
+            <div class="col-md-4">
+                <h6 class="fw-bold">NEWSLETTER</h6>
+                <div class="d-flex gap-2">
+                    <input class="form-control rounded-0 border-light bg-dark text-white" placeholder="Email Address">
+                    <button class="btn btn-light rounded-0">JOIN</button>
+                </div>
+            </div>
+        </div>
+        <hr class="mt-5 border-secondary">
+        <p class="text-center text-muted small mt-4">© 2026 VANTABLACK OFFICIAL STORE. ALL RIGHTS RESERVED.</p>
+    </div>
+</footer>
+<script>
+/* --- CONFIG --- */
+const SB_URL = 'https://hdubheficnczadkiggoa.supabase.co'; 
+        const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhkdWJoZWZpY25jemFka2lnZ29hIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQ0MzUxNjQsImV4cCI6MjA4MDAxMTE2NH0.0WvZeIdVpkU6YM2SofO1RIrvOks21PgwdJ_MsNp7Fuk';
+        const supabaseClient = supabase.createClient(SB_URL, SB_KEY);
+
+let products = [
+    { id: 1, name: "Void Oversized Hoodie", price: 85, img: "imgs tees/965755677381ce5a756b01c06ef169ed.jpg", colors: ["#000000", "#1a1a1a"] },
+    { id: 2, name: "Shadow Cargo Pants", price: 120, img: "imgs tees/516eab223c22a36d1051ba9bc46f5695.jpg", colors: ["#000000"] },
+        { id: 3, name: "Eclipse Graphic Tee", price: 45, img: "imgs tees/4a03f20261e68e4008c9abdb72ec8097.jpg", colors: ["#000000", "#ffffff"] },
+    { id: 4, name: "Eclipse Graphic Tee", price: 45, img: "imgs tees/7973137f651163748ed163d37ec1f53b.jpg", colors: ["#000000", "#ffffff"] },
+        { id: 5, name: "Eclipse Graphic Tee", price: 45, img: "imgs tees/965755677381ce5a756b01c06ef169ed.jpg", colors: ["#000000", "#ffffff"] },
+    { id: 7, name: "Obsidian Tech Jacket", price: 210, img: "imgs tees/7973137f651163748ed163d37ec1f53b.jpg", colors: ["#000000"] },
+    { id: 8, name: "Eclipse Graphic Tee", price: 45, img: "imgs tees/4a03f20261e68e4008c9abdb72ec8097.jpg", colors: ["#000000", "#ffffff"] },
+   { id: 9, name: "Void Oversized Hoodie", price: 85, img: "imgs tees/965755677381ce5a756b01c06ef169ed.jpg", colors: ["#000000", "#1a1a1a"] },
+    { id: 10, name: "Shadow Cargo Pants", price: 120, img: "imgs tees/516eab223c22a36d1051ba9bc46f5695.jpg", colors: ["#000000"] },
+        { id: 11, name: "Eclipse Graphic Tee", price: 45, img: "imgs tees/4a03f20261e68e4008c9abdb72ec8097.jpg", colors: ["#000000", "#ffffff"] },
+    { id: 12, name: "Obsidian Tech Jacket", price: 210, img: "imgs tees/44ac2964ec21b3953040f46974ee1cf7.jpg", colors: ["#000000"] }
+];
+let cart = [];
+let tempColors = [];
+
+/* --- NAVIGATION --- */
+function showPage(id) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active-page"));
+    document.getElementById(id).classList.add("active-page");
+    window.scrollTo(0,0);
+    if(id === 'home') renderHome();
+    if(id === 'admin') renderAdmin();
+    if(id === 'cart') renderCart();
+}
+
+/* --- HOME LOGIC --- */
+function renderHome() {
+    document.getElementById("product-grid").innerHTML = products.map(p => `
+        <div class="col-lg-3 col-md-6">
+            <div class="v-card">
+                <div class="v-img-box"><img src="${p.img}" onerror="this.src='https://placehold.co/400x600/000/fff?text=VantaBlack'"></div>
+                <div class="p-3">
+                    <h6 class="fw-bold mb-1">${p.name}</h6>
+                    <div class="mb-3"><strong>$${p.price}</strong></div>
+                    
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <select id="size-${p.id}" class="form-select form-select-sm rounded-0 border-dark w-50">
+                            <option value="S">S</option><option value="M" selected>M</option><option value="L">L</option>
+                        </select>
+                        <div class="d-flex gap-1">
+                            ${p.colors.map((c, i) => `<div class="color-dot ${i==0?'selected':''}" style="background:${c}" onclick="selectColor(this, ${p.id}, '${c}')"></div>`).join("")}
+                        </div>
+                        <input type="hidden" id="selected-color-${p.id}" value="${p.colors[0]}">
+                    </div>
+                    <button class="btn btn-vanta" onclick="addToBag(${p.id})">ADD TO BAG</button>
+                </div>
+            </div>
+        </div>
+    `).join("");
+}
+
+function selectColor(el, pid, color) {
+    el.parentElement.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+    el.classList.add('selected');
+    document.getElementById(`selected-color-${pid}`).value = color;
+}
+
+/* --- CART LOGIC --- */
+function addToBag(id) {
+    const p = products.find(x => x.id === id);
+    const size = document.getElementById(`size-${id}`).value;
+    const color = document.getElementById(`selected-color-${id}`).value;
+    cart.push({ ...p, size, selectedColor: color });
+    updateCartCount();
+    Swal.fire({ title: 'ADDED TO BAG', icon: 'success', toast: true, position: 'top-end', showConfirmButton: false, timer: 1500 });
+}
+
+function updateCartCount() {
+    document.getElementById("cart-count").innerText = cart.length;
+}
+
+function renderCart() {
+    const list = document.getElementById("cart-items-list");
+    const form = document.getElementById("checkout-form-container");
+    const summary = document.getElementById("cart-summary");
+    
+    if (cart.length === 0) {
+        list.innerHTML = `<div class="text-center py-5 border"><h5>YOUR BAG IS EMPTY</h5><button onclick="showPage('home')" class="btn btn-dark mt-3 rounded-0">SHOP NOW</button></div>`;
+        form.style.display = "none";
+        return;
+    }
+
+    form.style.display = "block";
+    let total = cart.reduce((s, i) => s + Number(i.price), 0);
+    summary.innerHTML = `<div class="d-flex justify-content-between"><span>SUBTOTAL</span><strong>$${total}</strong></div><div class="d-flex justify-content-between"><span>SHIPPING</span><strong>FREE</strong></div><hr><div class="d-flex justify-content-between fs-5 fw-bold"><span>TOTAL</span><strong>$${total}</strong></div>`;
+
+    list.innerHTML = cart.map((item, index) => `
+        <div class="admin-card d-flex gap-3 align-items-center">
+            <img src="${item.img}" style="width:80px; height:80px; object-fit:cover; border:1px solid #000">
+            <div class="flex-grow-1">
+                <h6 class="fw-bold mb-0">${item.name}</h6>
+                <small class="text-muted">SIZE: ${item.size} | COLOR: ${item.selectedColor}</small>
+                <div><strong>$${item.price}</strong></div>
+            </div>
+            <button class="btn btn-sm btn-outline-danger border-0" onclick="removeFromCart(${index})"><i class="bi bi-trash fs-5"></i></button>
+        </div>
+    `).join("");
+}
+
+function removeFromCart(index) {
+    cart.splice(index, 1);
+    renderCart();
+    updateCartCount();
+}
+
+// async function submitFinalOrder() {
+//     const name = document.getElementById("c-name").value;
+//     const phone = document.getElementById("c-phone").value;
+//     const address = document.getElementById("c-address").value;
+//     if (!name || !phone || !address) return Swal.fire("Required", "Please fill all shipping details", "warning");
+
+//     const total = cart.reduce((sum, item) => sum + Number(item.price), 0);
+//     const orderId = "VNT-" + Math.floor(10000 + Math.random() * 90000);
+
+//     const { error } = await supabase.from('cart_items').insert([{
+//         order_id: orderId, customer_name: name, phone: phone, address: address,
+//         order_item: cart.length, total_amount: total, created_at: new Date()
+//     }]);
+
+//     if (error) Swal.fire("Error", error.message, "error");
+//     else {
+//         Swal.fire({ title: "ORDER PLACED", text: `Order ID: ${orderId}`, icon: "success", confirmButtonColor: "#000" });
+//         cart = []; updateCartCount(); showPage('home');
+//     }
+// }
+async function submitFinalOrder() {
+    const name = document.getElementById("c-name").value;
+    const phone = document.getElementById("c-phone").value;
+    const address = document.getElementById("c-address").value;
+    if (!name || !phone || !address) return Swal.fire("Required", "Please fill all shipping details", "warning");
+
+    const total = cart.reduce((sum, item) => sum + Number(item.price), 0);
+    const orderId = "VNT-" + Math.floor(10000 + Math.random() * 90000);
+
+    // FIX: Changed 'supabase' to 'supabaseClient'
+    const { error } = await supabaseClient.from('tees_order').insert([{
+        order_id: orderId, 
+        customer_name: name, 
+        phone: phone, 
+        address: address,
+        order_item: cart.length, 
+        total_amount: total, 
+        created_at: new Date()
+    }]);
+
+    if (error) {
+        Swal.fire("Error", error.message, "error");
+    } else {
+        Swal.fire({ title: "ORDER PLACED", text: `Order ID: ${orderId}`, icon: "success", confirmButtonColor: "#000" });
+        cart = []; 
+        updateCartCount(); 
+        showPage('home');
+    }
+}
+
+/* --- ADMIN LOGIC (WITH EDIT) --- */
+function addColorToTemp() {
+    const c = document.getElementById("p-color-picker").value;
+    if(!tempColors.includes(c)) { tempColors.push(c); renderTempColors(); }
+}
+
+function renderTempColors() {
+    document.getElementById("temp-color-list").innerHTML = tempColors.map(c => `<span class="color-dot" style="background:${c}"></span>`).join("");
+}
+
+function saveProduct() {
+    const id = document.getElementById("p-id").value;
+    const name = document.getElementById("p-name").value;
+    const price = document.getElementById("p-price").value;
+    const img = document.getElementById("p-img").value;
+
+    if(!name || !price) return;
+
+    if(id) { // UPDATE
+        const index = products.findIndex(p => p.id == id);
+        products[index] = { id, name, price, img, colors: [...tempColors] };
+    } else { // NEW
+        products.push({ id: Date.now(), name, price, img: img || "https://placehold.co/400x600/000/fff", colors: tempColors.length > 0 ? [...tempColors] : ["#000000"] });
+    }
+    resetForm(); renderAdmin(); renderHome();
+    Swal.fire("SUCCESS", "Inventory Updated", "success");
+}
+
+function editProduct(id) {
+    const p = products.find(x => x.id == id);
+    document.getElementById("p-id").value = p.id;
+    document.getElementById("p-name").value = p.name;
+    document.getElementById("p-price").value = p.price;
+    document.getElementById("p-img").value = p.img;
+    tempColors = [...p.colors];
+    renderTempColors();
+    document.getElementById("form-title").innerText = "Edit Product";
+    document.getElementById("save-btn").innerText = "UPDATE PRODUCT";
+    document.getElementById("cancel-edit").style.display = "block";
+}
+
+function resetForm() {
+    document.getElementById("p-id").value = "";
+    document.getElementById("p-name").value = "";
+    document.getElementById("p-price").value = "";
+    document.getElementById("p-img").value = "";
+    tempColors = [];
+    renderTempColors();
+    document.getElementById("form-title").innerText = "Add New Product";
+    document.getElementById("save-btn").innerText = "SAVE PRODUCT";
+    document.getElementById("cancel-edit").style.display = "none";
+}
+
+function deleteProduct(id) {
+    Swal.fire({ title: 'Are you sure?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#000' }).then((result) => {
+        if (result.isConfirmed) {
+            products = products.filter(p => p.id != id);
+            renderAdmin();
+        }
+    });
+}
+
+function renderAdmin() {
+    document.getElementById("admin-inventory").innerHTML = products.map(p => `
+        <div class="admin-card d-flex justify-content-between align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                <img src="${p.img}" style="width:50px; height:50px; object-fit:cover">
+                <div><strong>${p.name}</strong><br><small>$${p.price}</small></div>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-dark rounded-0" onclick="editProduct(${p.id})">EDIT</button>
+                <button class="btn btn-sm btn-outline-danger rounded-0" onclick="deleteProduct(${p.id})">DEL</button>
+            </div>
+        </div>
+    `).join("");
+}
+
+async function authAdmin() {
+    const { value: pass } = await Swal.fire({ title: "ADMIN LOGIN", input: "password", confirmButtonColor: "#000" });
+    if (pass === "1234") showPage("admin");
+}
+
+renderHome();
+</script>
+
+</body>
+</html>
